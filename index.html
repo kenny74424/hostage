@@ -117,7 +117,7 @@ function render(){
  if(S.v=="home"){
   h='<h1>Hostage</h1><p class="mu">Someone hides your friends. You find them. First team back wins.</p>'+
   '<input id="nm" placeholder="First name" value="'+S.name+'">'+
-  '<button class="big" onclick="host()">Host</button><button class="big alt" onclick="go(\'join\')">Join</button>'+
+  '<button class="big" onclick="host()">Host</button><button class="big alt" onclick="nm();go(\'join\')">Join</button>'+
   '<p class="warn">Obey traffic laws. Stay off major roads when dropping people off. Global chat is for emergencies only.</p>'+(S.err?'<p style="color:var(--ac)">'+S.err+'</p>':'');
  }
  if(S.v=="join"){
@@ -194,8 +194,8 @@ function hintH(){return stg()?'<div class="alert" style="background:'+scol()+'">
 function tab(t){S.tab=t;render()}
 function nm(){var e=$("#nm");if(e)S.name=e.value.trim()}
 function host(){nm();S.name=S.name||"Host";S.host=true;go("hostmenu")}
-function create(){if(!DB){S.err="Shared storage isn’t available. The game server isn’t set up yet.";go("home");return}S.err="";S.code=Math.random().toString(36).slice(2,6).toUpperCase();mk(S.nT,false);S.me=null;S.gv="lobby";S.hid=UID;S.round=1;S.wait=true;S.hiding=true;S.t0=0;S.pms=0;S.pst=0;S.rd={};S.fin=[];S.ft={};S.gmsgs=[];S.tm=[];S.paused=false;S.host=true;sess();push();subI();go("lobby")}
-function join(){nm();S.name=S.name||"Player";S.err="";var c=cl($("#cd").value,4).toUpperCase();if(!c){$("#cd").focus();return}if(!DB){S.err="Shared storage isn’t available. The game server isn’t set up yet.";render();return}gref(c).get().then(function(s){if(!s.exists){S.err="No game with code "+c+".";render();return}S.code=c;S.host=false;adopt(s.data());route();if(!S.code)return;sess();sub();rr()},dbErr)}
+function create(){if(!DB){S.err="The game server isn’t set up yet.";go("home");return}S.err="";S.code=Math.random().toString(36).slice(2,6).toUpperCase();mk(S.nT,false);S.me=null;S.gv="lobby";S.hid=UID;S.round=1;S.wait=true;S.hiding=true;S.t0=0;S.pms=0;S.pst=0;S.rd={};S.fin=[];S.ft={};S.gmsgs=[];S.tm=[];S.paused=false;S.host=true;sess();push();subI();go("lobby")}
+function join(){nm();S.name=S.name||"Player";S.err="";var c=cl($("#cd").value,4).toUpperCase();if(!c){$("#cd").focus();return}if(!DB){S.err="The game server isn’t set up yet.";render();return}gref(c).get().then(function(s){if(!s.exists){S.err="No game with code "+c+".";render();return}S.code=c;S.host=false;adopt(s.data());route();if(!S.code)return;sess();sub();rr()},dbErr)}
 function claim(ti,pi){act({t:"claim",ti:ti,pi:pi,name:S.name||"You"})}
 var BOTS=["Ava","Ben","Cara","Dev","Eli","Fay","Gus","Hana","Ian","Jade","Kai","Lena","Max","Nia","Omar","Pia","Quinn","Raj","Sofi","Tom","Uma","Vic","Wes","Zoe"];
 var HM=["by a gas station","I see a big oak","lot next to red barn","heard a train","near a school"];
@@ -330,17 +330,21 @@ function leaveGame(){try{S.un&&S.un();S.ui&&S.ui()}catch(e){}S.un=S.ui=null;clr(
 function bye(){if(S.host){try{gref(S.code).delete()}catch(e){}}else if(S.gv=="lobby")act({t:"leave"});setTimeout(leaveGame,150)}
 function boot(){var c;try{c=localStorage.getItem("sess")}catch(e){}if(!c)return;gref(c).get().then(function(x){if(!x.exists){clr();return}var d=x.data();S.code=c;S.host=d.hid==UID;adopt(d);route();if(!S.code)return;if(S.host)subI();else sub();rr()},function(){})}
 window.initDB=function(d){DB=d;if(d)boot()};if(window.__db)initDB(window.__db);
+function resync(){if(!DB||!S.code||S.host)return;gref(S.code).get().then(function(x){onG(x)},function(){})}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)resync()});
+window.addEventListener("online",resync);window.addEventListener("focus",resync);
+setInterval(function(){if(!document.hidden)resync()},20000);
 document.documentElement.setAttribute("data-theme","light");window.addEventListener("load",function(){if(S.theme=="light")document.documentElement.setAttribute("data-theme","light")});
 render();
 </script>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,signInAnonymously}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,doc,getDoc,setDoc,deleteDoc,onSnapshot,collection,addDoc}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{initializeFirestore,doc,getDoc,setDoc,deleteDoc,onSnapshot,collection,addDoc}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 // 1) PASTE YOUR FIREBASE SETTINGS HERE (Firebase console > Project settings > Your apps > Web app)
 const firebaseConfig={apiKey:"AIzaSyAxNPC_zhJOHhCc24AI5pfanpnw-dMvVoY",authDomain:"play-hostage.firebaseapp.com",projectId:"play-hostage",appId:"1:45292281222:web:7d4b0e13ce72d34252a007"};
 if(!String(firebaseConfig.apiKey).startsWith("PASTE")){
- const app=initializeApp(firebaseConfig),fs=getFirestore(app),ready=signInAnonymously(getAuth(app));
+ const app=initializeApp(firebaseConfig),fs=initializeFirestore(app,{experimentalAutoDetectLongPolling:true}),ready=signInAnonymously(getAuth(app));
  // Every document is stored as one JSON string, so nested arrays and odd values are never a problem.
  const unw=s=>s.exists()?JSON.parse(s.data().j):undefined,wrap=d=>({j:JSON.stringify(d)});
  const sw=s=>({id:s.id,exists:s.exists(),data:()=>unw(s)});
