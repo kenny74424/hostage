@@ -133,7 +133,7 @@ function render(){
   h='<h1>Lobby</h1><div class="card"><span class="mu">Code</span><div class="code">'+S.code+'</div></div>';
   S.teams.forEach(function(t,ti){
    h+=lobbyTeam(t,ti)});
-  h+='<p class="mu">Tap a + to join a team of two. Each round, half the teams are randomly drivers and half are hostages. You’ll see yours when the round starts.</p>';
+  h+='<p class="mu">Pick a seat on a team: the Wheel drives, the Copilot taps ready-up and “we’re back.” You keep your seat all game. Each round, half the teams are randomly drivers and half are hostages.</p>';
   h+=(S.host?'<button class="big alt" onclick="fill()">Fill empty spots with bots</button><button class="big" '+(S.me&&full()?'':'disabled')+' onclick="start()">'+(!S.me?'Pick a spot first':full()?'Start':'Waiting for players ('+cnt()+'/'+2*S.teams.length+')')+'</button>':'<p class="mu">Waiting for the host to start...</p>')+'<button class="alt" onclick="bye()">Leave</button>';
  }
  if(S.v=="game"){
@@ -201,14 +201,15 @@ var BOTS=["Ava","Ben","Cara","Dev","Eli","Fay","Gus","Hana","Ian","Jade","Kai","
 var HM=["by a gas station","I see a big oak","lot next to red barn","heard a train","near a school"];
 function role(ti){return S.H.indexOf(ti)>=0?"Hostage":"Driver"}
 function prole(ti,pi){return S.H.indexOf(ti)>=0?"Hostage":S.W[ti]==pi?"Wheel":"Copilot"}
-function deal(){var a=S.teams.map(function(_,i){return i}).sort(function(){return Math.random()-.5}),k=a.length/2;S.H=a.slice(0,k);S.D=a.slice(k);S.W=a.map(function(){return Math.random()<.5?0:1})}
+function shuf(a){for(var i=a.length-1;i>0;i--){var j=Math.random()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a}
+function deal(){var n=S.teams.length,k=n/2;if(!S.hc||S.hc.length!=n)S.hc=S.teams.map(function(){return 0});var a=shuf(S.teams.map(function(_,i){return i})).sort(function(x,y){return S.hc[x]-S.hc[y]});S.H=a.slice(0,k);S.D=a.slice(k);S.H.forEach(function(i){S.hc[i]++});S.W=a.map(function(){return 0})}
 function hiderOf(h){return S.D[S.H.indexOf(h)]}
 function hunterOf(h){return S.D[(S.H.indexOf(h)+1)%S.D.length]}
 function targetOf(d){var k=S.D.length;return S.H[(S.D.indexOf(d)-1+k)%k]}
 function tmL(){return S.tm[isD()?targetOf(S.me[0]):S.me[0]]}
 function nmH(t,pi){return '<b style="color:'+t.c+'">'+(t.p[pi]||"—")+'</b>'}
 function slotH(ti,pi,ro){var t=S.teams[ti],p=t.p[pi],me=S.me&&S.me[0]==ti&&S.me[1]==pi;
- return '<div class="sl">'+(p?'<button class="av" style="background:'+t.c+'" title="'+(me?'You':'Take spot')+'" '+(me||ro||p?'disabled':'onclick="claim('+ti+','+pi+')"')+'>'+p.charAt(0)+'</button>':'<button class="plus" onclick="claim('+ti+','+pi+')">'+ic("plus",28)+'</button>')+'<div class="rl">'+(!S.H?"Player "+(pi+1):prole(ti,pi))+'</div><div>'+(p?'<b style="color:'+t.c+'">'+p+(me?' (you)':'')+'</b>':'<span class="mu">Open</span>')+'</div></div>'}
+ return '<div class="sl">'+(p?'<button class="av" style="background:'+t.c+'" title="'+(me?'You':'Take spot')+'" '+(me||ro||p?'disabled':'onclick="claim('+ti+','+pi+')"')+'>'+p.charAt(0)+'</button>':'<button class="plus" onclick="claim('+ti+','+pi+')">'+ic("plus",28)+'</button>')+'<div class="rl">'+(!S.H?(pi?"Copilot":"Wheel"):prole(ti,pi))+'</div><div>'+(p?'<b style="color:'+t.c+'">'+p+(me?' (you)':'')+'</b>':'<span class="mu">Open</span>')+'</div></div>'}
 function lobbyTeam(t,ti,ro){return '<div class="card" style="border:3px solid '+t.c+'"><b style="color:'+t.c+'">'+t.n+' team</b><div class="grp"><span class="gl">'+(!S.H?"Team of 2":role(ti))+'</span>'+slotH(ti,0,ro)+slotH(ti,1,ro)+'</div></div>'}
 function tg(){return '<button class="alt" style="padding:8px 14px;border:0;background:none;display:inline-flex;align-items:center;gap:6px" aria-label="Toggle light and dark mode" onclick="theme()">'+ic(S.theme=="dark"?"moon":"sun",20)+(S.theme=="dark"?"Dark":"Light")+'</button>'}
 function theme(){S.theme=S.theme=="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",S.theme);render()}
@@ -251,7 +252,7 @@ function finH(){if(S.hiding||S.wait)return"";var ti=S.me[0],i=S.fin.indexOf(ti);
 function finish(ti){if(S.hiding||S.wait||S.paused||S.fin.indexOf(ti)>=0)return;S.fin.push(ti);S.secs=tcalc();S.ft[ti]=S.secs;var n=S.fin.length;S.gmsgs.push({sys:1,t:S.teams[ti].n+" team is back ("+ord(n)+", +"+fmt(S.secs)+")."});S.an={id:(S.an?S.an.id:0)+1,ti:ti,n:n};annShow();if(n==S.D.length)endRound();else{push();render()}}
 function botFin(){if(S.hiding||S.wait||S.secs<30)return;S.D.forEach(function(i){if(!S.hiding&&isBot(i)&&Math.random()<.01)finish(i)})}
 function start(){
- deal();S.round=1;S.gv="game";S.t0=0;S.pms=0;S.pst=0;S.an=null;S.resSeen=null;S.hiding=true;S.secs=300;S.tab="timer";S.cd={};S.wait=true;S.rd={};S.fin=[];S.ft={};S.res=null;S.over=0;S.intro=1;S.paused=false;
+ S.hc=null;deal();S.round=1;S.gv="game";S.t0=0;S.pms=0;S.pst=0;S.an=null;S.resSeen=null;S.hiding=true;S.secs=300;S.tab="timer";S.cd={};S.wait=true;S.rd={};S.fin=[];S.ft={};S.res=null;S.over=0;S.intro=1;S.paused=false;
  S.gmsgs=[{sys:1,t:"Game on. Waiting for drivers to ready up."}];
  S.tm=S.teams.map(function(){return[{sys:1,t:"1 minute cooldown on messages"}]});
  push();go("game")}
@@ -277,13 +278,13 @@ function send(id){
  act({t:"msg",g:id=="gs"?1:0,ti:S.me[0],pi:S.me[1],x:v});
  render()}
 function endRound(){
- var n=S.D.length,rest=S.D.slice().filter(function(i){return S.fin.indexOf(i)<0}).sort(function(){return Math.random()-.5}),order=S.fin.concat(rest);S.fin=[];
+ var n=S.D.length,rest=shuf(S.D.slice().filter(function(i){return S.fin.indexOf(i)<0})),order=S.fin.concat(rest);S.fin=[];
  S.res={r:S.round,rows:[]};var bt=hiderOf(targetOf(order[n-1]));S.res.bt=S.teams.length>=6?bt:null;order.forEach(function(ti,k){var p=Math.max(S.round-k,0),b=ti==bt&&S.teams.length>=6?1:0,hk=order[k],ht=targetOf(hk);S.scores[ti].push(p+b);S.scores[ht].push(p);S.res.rows.push({ti:ti,p:p+b,t:S.ft[ti],b:b},{ti:ht,p:p,t:S.ft[hk],h:1})});S.res.rows.sort(function(a,b){return b.p-a.p});S.ft={};
  S.gmsgs.push({sys:1,t:"Round "+S.round+" done. "+S.teams[order[0]].n+" team made it back first."});
  S.round++;deal();S.hiding=true;S.secs=300*S.round;S.wait=true;S.rd={};
  S.gmsgs.push({sys:1,t:"Round "+S.round+": "+5*S.round+" minutes to hide. Drivers, ready up."});
  S.tab="timer";S.over=1;S.resSeen=S.res.r;S.t0=0;S.pms=0;S.pst=0;push();render()}
-var DB=null,UID,SH=["code","nT","teams","gv","H","D","W","round","wait","hiding","t0","pms","pst","rd","fin","ft","scores","gmsgs","tm","res","paused","an","hid"];
+var DB=null,UID,SH=["code","nT","teams","gv","H","D","W","round","wait","hiding","t0","pms","pst","rd","fin","ft","scores","gmsgs","tm","res","paused","an","hid","hc"];
 try{UID=localStorage.getItem("uid");if(!UID){UID=Math.random().toString(36).slice(2,10);localStorage.setItem("uid",UID)}}catch(e){UID=UID||Math.random().toString(36).slice(2,10)}
 function nw(){return Date.now()+(S.off||0)}
 function tcalc(){if(S.wait||!S.t0)return 300*S.round;var n=nw(),e=Math.floor((n-S.t0-(S.pms||0)-(S.pst?n-S.pst:0))/1e3);return S.hiding?Math.max(0,300*S.round-e):Math.max(0,e)}
@@ -312,7 +313,7 @@ function dbErr(e){S.err="Can’t reach the game server ("+((e&&e.code)||"error")
 function push(){if(!DB||!S.host||!S.code)return;S.dirty=1;if(S.busy)return;S.busy=1;setTimeout(flush,0)}
 function flush(){if(!S.dirty){S.busy=0;return}S.dirty=0;var o={now:Date.now()};SH.forEach(function(k){o[k]=S[k]==null?null:S[k]});gref(S.code).set(JSON.parse(JSON.stringify(o))).then(flush,function(e){S.busy=0;dbErr(e)})}
 function findMe(){S.me=null;S.teams.forEach(function(t,ti){t.u.forEach(function(u,pi){if(u==UID){S.me=[ti,pi];S.name=t.p[pi]}})})}
-function adopt(d){var o=JSON.parse(JSON.stringify(d));SH.forEach(function(k){if(o[k]!==undefined)S[k]=o[k]});if(o.now&&!S.host)S.off=o.now-Date.now();findMe();S.secs=S.gv=="game"?tcalc():300;if(S.me)S.cd[ck()]=cdLeft()}
+function adopt(d){var o=JSON.parse(JSON.stringify(d));SH.forEach(function(k){if(o[k]!==undefined)S[k]=o[k]});findMe();S.secs=S.gv=="game"?tcalc():300;if(S.me)S.cd[ck()]=cdLeft()}
 function route(){if(S.gv=="game"){if(S.me){if(S.v!="game"){S.v="game";S.intro=1;S.tab="timer"}}else if(S.v=="lobby"||S.v=="join"||S.v=="home"){S.err="That game already started without you.";leaveGame()}}else if(S.gv=="lobby"&&S.v!="lobby")S.v="lobby"}
 function sig(d){return JSON.stringify([d.teams,d.gv,d.H,d.D,d.W,d.round,d.wait,d.hiding,d.t0,d.pms,d.pst,d.rd,d.fin,d.res,d.paused,d.scores,d.an])}
 function onG(sn){if(S.host)return;if(!sn.exists){if(S.code){S.err="The host ended this game.";leaveGame()}return}
@@ -330,6 +331,8 @@ function leaveGame(){try{S.un&&S.un();S.ui&&S.ui()}catch(e){}S.un=S.ui=null;clr(
 function bye(){if(S.host){try{gref(S.code).delete()}catch(e){}}else if(S.gv=="lobby")act({t:"leave"});setTimeout(leaveGame,150)}
 function boot(){var c;try{c=localStorage.getItem("sess")}catch(e){}if(!c)return;gref(c).get().then(function(x){if(!x.exists){clr();return}var d=x.data();S.code=c;S.host=d.hid==UID;adopt(d);route();if(!S.code)return;if(S.host)subI();else sub();rr()},function(){})}
 window.initDB=function(d){DB=d;if(d)boot()};if(window.__db)initDB(window.__db);
+function clk(){if(typeof fetch!="function")return;var a=Date.now();fetch(location.href.split("#")[0],{method:"HEAD",cache:"no-store"}).then(function(r){var d=Date.parse(r.headers.get("Date")),b=Date.now();if(d)S.off=d+500-(a+b)/2}).catch(function(){})}
+clk();setInterval(clk,300000);document.addEventListener("visibilitychange",function(){if(!document.hidden)clk()});
 function resync(){if(!DB||!S.code||S.host)return;gref(S.code).get().then(function(x){onG(x)},function(){})}
 document.addEventListener("visibilitychange",function(){if(!document.hidden)resync()});
 window.addEventListener("online",resync);window.addEventListener("focus",resync);
